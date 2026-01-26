@@ -26,21 +26,21 @@ jobs:
       run: rustup target add wasm32-unknown-unknown
     - name: Publish
       run: cd yew && trunk --config release.toml build
-    - name: Upload artifact
-      uses: actions/upload-pages-artifact@v4
-      with:
-        path: ./deploy
+  #   - name: Upload artifact
+  #     uses: actions/upload-pages-artifact@v4
+  #     with:
+  #       path: ./deploy
 
-  deploy:
-    permissions:
-      id-token: 'write'
-      pages: 'write'
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
-    needs: build
-    steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+  # deploy:
+  #   permissions:
+  #     id-token: 'write'
+  #     pages: 'write'
+  #   environment:
+  #     name: github-pages
+  #     url: ${{ steps.deployment.outputs.page_url }}
+  #   runs-on: ubuntu-latest
+  #   needs: build
+  #   steps:
+  #     - name: Deploy to GitHub Pages
+  #       id: deployment
+  #       uses: actions/deploy-pages@v4

@@ -1,5 +1,5 @@
 [build]
-public_url = "/"
+public_url = "/static"
 dist = "../deploy"
 release = true
 minify = "always"
