@@ -4,7 +4,7 @@ use twenty_48::{Direction, GameState, PastGameDatapoint, StatsHistory};
 use wasm_bindgen::JsValue;
 use wasm_bindgen_futures::JsFuture;
 use web_sys::{js_sys::Date, window, HtmlDialogElement, HtmlElement, Request, RequestInit};
-use yew::{html::Scope, platform::spawn_local, prelude::*};
+use yew::{html::Scope, prelude::*};
 
 enum Action {
     Move(Direction),
