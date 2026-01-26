@@ -1,5 +1,5 @@
 use std::{
-    fs::File,
+    fs::{self, File},
     net::SocketAddr,
     path::PathBuf,
     sync::{Arc, Mutex},
@@ -83,10 +83,11 @@ async fn post_scoreboard(
     }
 
     if state.history.incorperate(&h.scoreboard) {
-        let history_path = state.data_dir.join("stats_history.json");
-        if let Ok(f) = File::create(history_path) {
+        let history_path = state.data_dir.join("stats_history.json.new");
+        if let Ok(f) = File::create(&history_path) {
             let _ = serde_json::to_writer_pretty(f, &state.history);
         }
+        fs::rename(history_path, state.data_dir.join("stats_history.json")).ok();
     }
 
     StatusCode::OK
