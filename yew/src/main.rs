@@ -139,26 +139,30 @@ impl Model {
                 <table class="histogram">
                     <tr>
                         <td />
-                        { for bins.iter().map(|b| html! { <td><div class="hist-header">{b}</div></td>  }) }
+                        for b in bins {
+                            <td><div class="hist-header">{b}</div></td>
+                        }
                     </tr>
-                    { for (1..=rows).rev().map(|i| {
-                        let threshold = i * each_row_means;
-                        html!{
+                    for i in (1..=rows).rev() {
+                        <> {{
+                            let threshold = i * each_row_means;
+                            html! {
                             <tr>
                                 <td>{if i % 3 == 0 { threshold.to_string() } else { String::new() }}</td>
-                                { for bins.iter().map(|&b| html!{
+                                for &b in bins.iter() {
                                     { if b >= threshold { html!{<td class="hist-fill" />}} else {html!{<td />}} }
-                                })}
-                            </tr>
-                        }
-                    })}
+                                }
+                                </tr>
+                            }
+                        }} </>
+                    }
                     <tr>
                         <td />
-                        { for (0..bins.len() as u64).map(|i| html!{
+                        for i in 0..bins.len() as u64 {
                             <td><div class="hist-footer">
                                 {format!("{}-{}", min_round_down + i * bin_width, min_round_down + (i + 1) * bin_width - 1)}
                             </div></td>
-                        })}
+                        }
                     </tr>
                 </table>
             </div>
@@ -283,13 +287,13 @@ impl Component for Model {
         let rows = r.iter().map(|&r| {
             html! {
                 <tr>
-                    {for r.iter().map(|t| html! {
+                    for t in r.iter() {
                         <td>
                             <div class={t.map(|t| format!("value_{}", t.exponent())).unwrap_or("empty".into())}>
                                 {if let Some(t) = t { html!{t.as_u32()} } else { "".into() }}
                             </div>
                         </td>
-                    })}
+                    }
                 </tr>
             }
         });
@@ -325,7 +329,7 @@ impl Component for Model {
                 </div>
             }
         } else {
-            "".into_html()
+            Html::default()
         };
 
         html! {
