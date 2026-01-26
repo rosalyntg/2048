@@ -12,6 +12,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v3
+    - name: Install qemu
+      run: apt-get update && apt-get install qemu-user-static binfmt-support
     - name: Build arm64 image
       run: docker buildx build -t ghcr.io/russelltg/2048:latest --platform linux/arm64 .
     - name: Upload image
