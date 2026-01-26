@@ -3,7 +3,9 @@ use serde::de::DeserializeOwned;
 use twenty_48::{Direction, GameState, PastGameDatapoint, StatsHistory};
 use wasm_bindgen::JsValue;
 use wasm_bindgen_futures::JsFuture;
-use web_sys::{js_sys::Date, window, HtmlDialogElement, HtmlElement, Request, RequestInit};
+use web_sys::{
+    js_sys::Date, window, HtmlDialogElement, HtmlElement, Request, RequestInit, Response,
+};
 use yew::{html::Scope, prelude::*};
 
 enum Action {
@@ -51,6 +53,7 @@ struct Model {
 impl Model {
     const LS_KEY_GAME: &str = "game";
     const LS_KEY_HISTORY: &str = "history";
+    const LS_KEY_PASSWORD: &str = "password";
 
     fn save(&self) {
         let storage = &window().unwrap().local_storage().unwrap().unwrap();
@@ -328,8 +331,8 @@ impl Component for Model {
                     </div>
                     { scoreboard }
                     { hist }
-                    <button onclick={link.callback(|_| Action::SyncScoreboard)}>{ "Sync Scoreboard" }</button>
                     <button autofocus=true onclick={link.callback(|_| Action::CloseScoreboard)}>{ "Close" }</button>
+                    <button onclick={link.callback(|_| Action::SyncScoreboard)}>{ "Sync Scoreboard" }</button>
                 </div>
             }
         } else {
@@ -410,11 +413,27 @@ impl Stats {
             scoreboard: &'a StatsHistory,
         }
 
+        let storage = &window().unwrap().local_storage().unwrap().unwrap();
+        let password = if let Ok(Some(pw)) = storage.get_item(Model::LS_KEY_PASSWORD) {
+            pw
+        } else {
+            if let Ok(Some(pw)) = window().unwrap().prompt_with_message("Enter password") {
+                storage.set_item(Model::LS_KEY_PASSWORD, &pw).unwrap();
+                pw
+            } else {
+                window()
+                    .unwrap()
+                    .alert_with_message("No password provided, cannot sync scoreboard")
+                    .unwrap();
+                return;
+            }
+        };
+
         let opts = RequestInit::new();
         opts.set_method("POST");
         opts.set_body(&JsValue::from_str(
             &serde_json::to_string(&PostScoreboardRequest {
-                password: "password".into(),
+                password,
                 scoreboard: &self.history,
             })
             .unwrap(),
@@ -426,8 +445,29 @@ impl Stats {
 
         link.send_future_batch(async move {
             match JsFuture::from(window().unwrap().fetch_with_request(&req)).await {
-                Ok(o) => {
-                    let new_history = serde_json::from_str(&o.as_string().unwrap()).unwrap();
+                Ok(res) => {
+                    let res = Response::from(res);
+                    if !res.ok() {
+                        let storage = &window().unwrap().local_storage().unwrap().unwrap();
+                        storage.remove_item(Model::LS_KEY_PASSWORD).unwrap(); // in case wrong password
+                        window()
+                            .unwrap()
+                            .alert_with_message(&format!(
+                                "failed to sync scoreboard: server returned {}",
+                                res.status()
+                            ))
+                            .unwrap();
+                        return None;
+                    }
+
+                    let new_history = serde_json::from_str(
+                        &JsFuture::from(res.text().unwrap())
+                            .await
+                            .unwrap()
+                            .as_string()
+                            .unwrap(),
+                    )
+                    .unwrap();
                     Some(Action::NewHistory(new_history))
                 }
                 Err(e) => {

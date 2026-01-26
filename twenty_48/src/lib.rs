@@ -284,11 +284,11 @@ pub struct PastGameDatapoint {
 pub struct StatsHistory(pub Vec<PastGameDatapoint>);
 
 impl StatsHistory {
-    pub fn incorperate(&mut self, h: &StatsHistory) -> bool {
+    pub fn incorperate(&mut self, h: StatsHistory) -> bool {
         let mut made_insertions = false;
-        for game in &h.0 {
-            if self.0.iter().find(|e| **e == *game).is_none() {
-                self.0.push(game.clone());
+        for game in h.0 {
+            if self.0.iter().find(|e| **e == game).is_none() {
+                self.0.push(game);
                 made_insertions = true;
             }
         }

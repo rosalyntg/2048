@@ -16,11 +16,16 @@ use tokio::net::TcpListener;
 
 #[cfg(feature = "bundle-frontend")]
 use rust_embed::Embed;
+use tracing::{error, info};
 use twenty_48::StatsHistory;
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() {
-    let state = Arc::new(Mutex::new(AppState::from_env()));
+    env_logger::init();
+
+    let state = AppState::from_env();
+    let address = state.address.parse::<SocketAddr>().unwrap();
+    let state = Arc::new(Mutex::new(state));
 
     let app = Router::new()
         .route("/", get(index_handler))
@@ -28,8 +33,10 @@ async fn main() {
         .route("/static/{*file}", get(static_handler))
         .with_state(state);
 
+    info!("Starting 2048 server on {}", address);
+
     axum::serve(
-        TcpListener::bind(SocketAddr::from(([0, 0, 0, 0], 8280)))
+        TcpListener::bind(address)
             .await
             .unwrap(),
         app.into_make_service(),
@@ -42,12 +49,14 @@ struct AppState {
     data_dir: PathBuf,
     history: StatsHistory,
     password: String,
+    address: String,
 }
 
 impl AppState {
     fn from_env() -> Self {
         let data_dir = PathBuf::from(std::env::var("2048_DATA_DIR").unwrap());
         let password = std::env::var("2048_PASSWORD").unwrap();
+        let address = std::env::var("2048_ADDR").unwrap();
 
         let history_path = data_dir.join("stats_history.json");
         let history = if history_path.exists() {
@@ -60,7 +69,7 @@ impl AppState {
             StatsHistory::default()
         };
 
-        AppState { data_dir, history, password }
+        AppState { data_dir, history, password, address }
     }
 }
 
@@ -79,18 +88,24 @@ async fn post_scoreboard(
     let mut state = state.lock().unwrap();
 
     if state.password != h.password {
-        return StatusCode::UNAUTHORIZED;
+        return StatusCode::UNAUTHORIZED.into_response();
     }
 
-    if state.history.incorperate(&h.scoreboard) {
+    info!("Received scoreboard update with {} games", h.scoreboard.0.len());
+
+    if state.history.incorperate(h.scoreboard) {
         let history_path = state.data_dir.join("stats_history.json.new");
         if let Ok(f) = File::create(&history_path) {
-            let _ = serde_json::to_writer_pretty(f, &state.history);
+            if let Err(e) = serde_json::to_writer_pretty(f, &state.history) {
+                error!("Failed to write updated scoreboard: {e}");
+                return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+            }
         }
         fs::rename(history_path, state.data_dir.join("stats_history.json")).ok();
+        info!("Updated scoreboard");
     }
 
-    StatusCode::OK
+    Json(&state.history).into_response()
 }
 
 async fn index_handler() -> impl IntoResponse {
