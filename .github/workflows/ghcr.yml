@@ -1,0 +1,33 @@
+name: Rust
+
+on:
+  push:
+    branches: [ "main" ]
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build_arm64:
+    runs-on: ubuntu-latest-arm
+    steps:
+    - uses: actions/checkout@v3
+    - name: Build arm64 image
+      run: docker buildx build -t ghcr.io/russelltg/2048:latest --platform linux/arm64 .
+    - name: Upload image
+      run: docker push ghcr.io/russelltg/2048:latest
+
+  deploy:
+    permissions:
+      id-token: 'write'
+      pages: 'write'
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
