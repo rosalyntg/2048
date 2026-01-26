@@ -1,5 +1,5 @@
 [build]
-public_url = "https://2048.russellty.com/"
+public_url = "/static"
 dist = "../deploy"
 release = true
 minify = "always"

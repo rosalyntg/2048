@@ -1,7 +1,19 @@
 [workspace]
-members = ["twenty_48", "yew", "cli"]
+members = [
+    "twenty_48", 
+    "yew", 
+    "cli",
+    "server"
+]
 resolver = "2"
 
 [profile.release]
-opt-level = "s"
 lto = "thin"
+
+[profile.release-s]
+inherits = "release"
+opt-level = "s"
+panic = "abort"
+lto = true
+strip = true
+codegen-units = 1

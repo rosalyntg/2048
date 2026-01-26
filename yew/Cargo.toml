@@ -16,4 +16,4 @@ wasm-bindgen = "0.2"
 serde = { version = "1.0.204", features = ["derive"] }
 num-format = "0.4.4"
 getrandom = { version = "0.3", features = ["wasm_js"] }
-
+wasm-bindgen-futures = "0.4.58"

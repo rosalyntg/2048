@@ -1,8 +1,10 @@
 use num_format::{Locale, ToFormattedString};
 use serde::de::DeserializeOwned;
-use twenty_48::{Direction, GameState};
-use web_sys::{js_sys::Date, window, HtmlDialogElement, HtmlElement};
-use yew::prelude::*;
+use twenty_48::{Direction, GameState, PastGameDatapoint, StatsHistory};
+use wasm_bindgen::JsValue;
+use wasm_bindgen_futures::JsFuture;
+use web_sys::{js_sys::Date, window, HtmlDialogElement, HtmlElement, Request, RequestInit};
+use yew::{html::Scope, platform::spawn_local, prelude::*};
 
 enum Action {
     Move(Direction),
@@ -13,6 +15,8 @@ enum Action {
     Undo,
     OpenScoreboard,
     CloseScoreboard,
+    SyncScoreboard,
+    NewHistory(StatsHistory),
 }
 
 impl From<Direction> for Action {
@@ -24,9 +28,6 @@ impl From<Direction> for Action {
 #[derive(Default)]
 struct Scoreboard([Option<(u64, String)>; 5]);
 
-#[derive(Default, serde::Serialize, serde::Deserialize)]
-struct StatsHistory(Vec<PastGameDatapoint>);
-
 #[derive(Default)]
 struct Stats {
     history: StatsHistory,
@@ -34,12 +35,6 @@ struct Stats {
     lifetime_points: u64,
 
     scoreboard: Scoreboard,
-}
-
-#[derive(serde::Deserialize, serde::Serialize)]
-struct PastGameDatapoint {
-    date: String,
-    score: u64,
 }
 
 struct Model {
@@ -193,8 +188,8 @@ impl Component for Model {
         }
     }
 
-    fn update(&mut self, ctx: &Context<Self>, dir: Self::Message) -> bool {
-        match dir {
+    fn update(&mut self, ctx: &Context<Self>, msg: Self::Message) -> bool {
+        match msg {
             Action::Move(dir) => {
                 if self.gs.can_move(dir) {
                     self.prev = self.gs.clone();
@@ -264,7 +259,6 @@ impl Component for Model {
                 false
             }
             Action::TouchEnd => {
-                log::info!("touch end");
                 self.touch_start = None;
                 true
             }
@@ -275,6 +269,15 @@ impl Component for Model {
             Action::CloseScoreboard => {
                 self.scoreboard_elem().unwrap().close();
                 false
+            }
+            Action::SyncScoreboard => {
+                self.stats.sync_scoreboard(ctx.link());
+                false
+            }
+            Action::NewHistory(new_history) => {
+                self.stats = Stats::new(new_history);
+                self.save();
+                true
             }
         }
     }
@@ -325,6 +328,7 @@ impl Component for Model {
                     </div>
                     { scoreboard }
                     { hist }
+                    <button onclick={link.callback(|_| Action::SyncScoreboard)}>{ "Sync Scoreboard" }</button>
                     <button autofocus=true onclick={link.callback(|_| Action::CloseScoreboard)}>{ "Close" }</button>
                 </div>
             }
@@ -395,6 +399,46 @@ impl Stats {
         self.scoreboard.add(score, date.clone());
         self.history.0.push(PastGameDatapoint { score, date });
         self.lifetime_points += score;
+    }
+
+    fn sync_scoreboard(&self, link: &Scope<Model>) {
+        // keep in sync with struct in server/src/main.rs
+        // if there are many more things like this, probably split into a shared crate
+        #[derive(serde::Serialize)]
+        struct PostScoreboardRequest<'a> {
+            password: String,
+            scoreboard: &'a StatsHistory,
+        }
+
+        let opts = RequestInit::new();
+        opts.set_method("POST");
+        opts.set_body(&JsValue::from_str(
+            &serde_json::to_string(&PostScoreboardRequest {
+                password: "password".into(),
+                scoreboard: &self.history,
+            })
+            .unwrap(),
+        ));
+        let req = Request::new_with_str_and_init("/api/scoreboard", &opts).unwrap();
+        req.headers()
+            .set("content-type", "application/json")
+            .unwrap();
+
+        link.send_future_batch(async move {
+            match JsFuture::from(window().unwrap().fetch_with_request(&req)).await {
+                Ok(o) => {
+                    let new_history = serde_json::from_str(&o.as_string().unwrap()).unwrap();
+                    Some(Action::NewHistory(new_history))
+                }
+                Err(e) => {
+                    window()
+                        .unwrap()
+                        .alert_with_message(&format!("failed to sync scoreboard: {:?}", e))
+                        .unwrap();
+                    None
+                }
+            }
+        })
     }
 }
 

@@ -1,0 +1,18 @@
+[package]
+name = "server"
+version = "0.1.0"
+edition = "2024"
+
+# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+
+[dependencies]
+axum = "0.8.8"
+mime_guess = "2.0.5"
+rust-embed = { version = "8.11.0", optional = true }
+serde = "1.0.228"
+serde_json = "1.0.149"
+tokio = "1.49.0"
+twenty_48 = { path = "../twenty_48" }
+
+[features]
+bundle-frontend = ["dep:rust-embed"]

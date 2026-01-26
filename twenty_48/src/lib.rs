@@ -273,6 +273,29 @@ impl Distribution<Tile> for StandardUniform {
     }
 }
 
+
+#[derive(serde::Deserialize, serde::Serialize, PartialEq, Eq, Clone)]
+pub struct PastGameDatapoint {
+    pub date: String,
+    pub score: u64,
+}
+
+#[derive(Default, serde::Serialize, serde::Deserialize)]
+pub struct StatsHistory(pub Vec<PastGameDatapoint>);
+
+impl StatsHistory {
+    pub fn incorperate(&mut self, h: &StatsHistory) -> bool {
+        let mut made_insertions = false;
+        for game in &h.0 {
+            if self.0.iter().find(|e| **e == *game).is_none() {
+                self.0.push(game.clone());
+                made_insertions = true;
+            }
+        }
+        made_insertions
+    }
+}
+
 #[cfg(test)]
 mod test {
     use crate::{Direction, GameState};
