@@ -36,9 +36,7 @@ async fn main() {
     info!("Starting 2048 server on {}", address);
 
     axum::serve(
-        TcpListener::bind(address)
-            .await
-            .unwrap(),
+        TcpListener::bind(address).await.unwrap(),
         app.into_make_service(),
     )
     .await
@@ -69,7 +67,12 @@ impl AppState {
             StatsHistory::default()
         };
 
-        AppState { data_dir, history, password, address }
+        AppState {
+            data_dir,
+            history,
+            password,
+            address,
+        }
     }
 }
 
@@ -91,18 +94,32 @@ async fn post_scoreboard(
         return StatusCode::UNAUTHORIZED.into_response();
     }
 
-    info!("Received scoreboard update with {} games", h.scoreboard.0.len());
+    info!(
+        "Received scoreboard update with {} games",
+        h.scoreboard.0.len()
+    );
 
     if state.history.incorperate(h.scoreboard) {
         let history_path = state.data_dir.join("stats_history.json.new");
-        if let Ok(f) = File::create(&history_path) {
-            if let Err(e) = serde_json::to_writer_pretty(f, &state.history) {
-                error!("Failed to write updated scoreboard: {e}");
+        match File::create(&history_path) {
+            Ok(f) => {
+                if let Err(e) = serde_json::to_writer_pretty(f, &state.history) {
+                    error!("Failed to write updated scoreboard: {e}");
+                    return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+                }
+                if let Err(e) = fs::rename(history_path, state.data_dir.join("stats_history.json"))
+                {
+                    error!("Failed to rename updated scoreboard: {e}");
+                    return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+                } else {
+                    info!("Updated scoreboard");
+                }
+            }
+            Err(e) => {
+                error!("Failed to create updated scoreboard file: {e}");
                 return StatusCode::INTERNAL_SERVER_ERROR.into_response();
             }
         }
-        fs::rename(history_path, state.data_dir.join("stats_history.json")).ok();
-        info!("Updated scoreboard");
     }
 
     Json(&state.history).into_response()
