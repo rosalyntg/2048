@@ -5,15 +5,33 @@ use std::{
     num::NonZeroU32,
 };
 
-use rand::{rngs::StdRng, Rng, SeedableRng};
+use rand::{make_rng, rngs::ChaCha12Rng, Rng, RngExt, SeedableRng};
 use rand_distr::{Bernoulli, Distribution, StandardUniform, Uniform};
+
+struct RngClone(ChaCha12Rng);
+
+impl Clone for RngClone {
+    fn clone(&self) -> Self {
+        Self(ChaCha12Rng::deserialize_state(&self.0.serialize_state()))
+    }
+}
+
+impl RngClone {
+    fn from_sys_rng() -> Self {
+        Self(make_rng())
+    }
+}
 
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct GameState {
     nums: [Option<Tile>; 16],
 
-    #[serde(skip_serializing, skip_deserializing, default = "StdRng::from_os_rng")]
-    rng: StdRng,
+    #[serde(
+        skip_serializing,
+        skip_deserializing,
+        default = "RngClone::from_sys_rng"
+    )]
+    rng: RngClone,
 }
 
 #[derive(Debug, Copy, Clone)]
@@ -35,17 +53,17 @@ impl Direction {
 
 impl GameState {
     pub fn new_from_seed(seed: u64) -> Self {
-        Self::new(StdRng::seed_from_u64(seed))
+        Self::new(ChaCha12Rng::seed_from_u64(seed))
     }
 
     pub fn new_from_entropy() -> Self {
-        Self::new(StdRng::from_os_rng())
+        Self::new(make_rng())
     }
 
-    fn new(rng: StdRng) -> Self {
+    fn new(rng: ChaCha12Rng) -> Self {
         let mut s = GameState {
             nums: [None; 16],
-            rng,
+            rng: RngClone(rng),
         };
 
         s.spawn_tile();
@@ -69,12 +87,12 @@ impl GameState {
             Direction::Right => rolls[3],
         };
 
-        self.nums[t] = Some(self.rng.random())
+        self.nums[t] = Some(self.rng.0.random())
     }
 
     pub fn spawn_tile(&mut self) {
         let t = self.random_open_tile().unwrap();
-        self.nums[t] = Some(self.rng.random())
+        self.nums[t] = Some(self.rng.0.random())
     }
 
     pub fn lost(&self) -> bool {
@@ -181,7 +199,7 @@ impl GameState {
                     .iter()
                     .enumerate()
                     .filter(|(_, t)| t.is_none())
-                    .nth(self.rng.sample(Uniform::new(0, open_tiles).unwrap()))
+                    .nth(self.rng.0.sample(Uniform::new(0, open_tiles).unwrap()))
                     .unwrap()
                     .0,
             )
@@ -198,7 +216,7 @@ impl GameState {
 
         Self {
             nums,
-            rng: StdRng::from_os_rng(),
+            rng: RngClone::from_sys_rng(),
         }
     }
 
@@ -272,7 +290,6 @@ impl Distribution<Tile> for StandardUniform {
         }
     }
 }
-
 
 #[derive(serde::Deserialize, serde::Serialize, PartialEq, Eq, Clone)]
 pub struct PastGameDatapoint {

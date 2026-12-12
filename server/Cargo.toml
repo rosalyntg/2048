@@ -8,7 +8,7 @@ edition = "2024"
 [dependencies]
 axum = "0.8.8"
 env_logger = "0.11.8"
-mime_guess = "2.0.5"
+mime_guess = { version = "2.0.5", optional = true }
 rust-embed = { version = "8.11.0", optional = true }
 serde = "1.0.228"
 serde_json = "1.0.149"
@@ -17,4 +17,4 @@ tracing = "0.1.44"
 twenty_48 = { path = "../twenty_48" }
 
 [features]
-bundle-frontend = ["dep:rust-embed"]
+bundle-frontend = ["dep:rust-embed", "dep:mime_guess"]

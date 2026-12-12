@@ -134,7 +134,7 @@ async fn index_handler() -> impl IntoResponse {
 #[folder = "../deploy"]
 struct Frontend;
 
-async fn static_handler(Path(path): Path<String>) -> impl IntoResponse {
+async fn static_handler(Path(_path): Path<String>) -> impl IntoResponse {
     #[cfg(feature = "bundle-frontend")]
     {
         use axum::{body::Body, http::Response};
@@ -159,7 +159,7 @@ async fn static_handler(Path(path): Path<String>) -> impl IntoResponse {
                 }
             }
         }
-        StaticFile(path)
+        StaticFile(_path)
     }
     #[cfg(not(feature = "bundle-frontend"))]
     {
